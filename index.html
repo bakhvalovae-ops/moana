@@ -1,0 +1,976 @@
+
+html_content = '''<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Моана учит читать</title>
+    <style>
+        /* ===== БАЗОВЫЕ СТИЛИ ===== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+            background: linear-gradient(180deg, #87CEEB 0%, #4ECDC4 50%, #F4E4C1 100%);
+            min-height: 100vh;
+            position: relative;
+        }
+
+        /* ===== АНИМАЦИИ ФОНА ===== */
+        @keyframes wave {
+            0%, 100% { transform: translateX(0) translateY(0); }
+            25% { transform: translateX(-10px) translateY(-5px); }
+            50% { transform: translateX(0) translateY(-10px); }
+            75% { transform: translateX(10px) translateY(-5px); }
+        }
+
+        @keyframes palmSway {
+            0%, 100% { transform: rotate(-2deg); }
+            50% { transform: rotate(2deg); }
+        }
+
+        @keyframes sparkle {
+            0%, 100% { opacity: 0.3; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.2); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        /* ===== КОНТЕЙНЕР ИГРЫ ===== */
+        #game-container {
+            width: 100%;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* ===== ВЕРХНЯЯ ПАНЕЛЬ ===== */
+        #top-bar {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .progress-bar {
+            flex: 1;
+            max-width: 300px;
+            height: 20px;
+            background: #ddd;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0 15px;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #FF6B6B, #FFA07A);
+            transition: width 0.3s ease;
+            border-radius: 10px;
+        }
+
+        .lives {
+            display: flex;
+            gap: 5px;
+            font-size: 24px;
+        }
+
+        .shell {
+            animation: float 2s ease-in-out infinite;
+        }
+
+        .shell.lost {
+            opacity: 0.3;
+            filter: grayscale(100%);
+        }
+
+        /* ===== ОСНОВНАЯ ОБЛАСТЬ ===== */
+        #main-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            position: relative;
+        }
+
+        /* ===== МОАНА (SPRITE) ===== */
+        #moana-sprite {
+            width: 150px;
+            height: 200px;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 200"><circle cx="75" cy="50" r="30" fill="%23D2691E"/><circle cx="75" cy="45" r="25" fill="%23F4A460"/><ellipse cx="75" cy="130" rx="35" ry="45" fill="%23FF6347"/><rect x="55" y="90" width="40" height="60" fill="%23DEB887"/><circle cx="65" cy="40" r="5" fill="white"/><circle cx="85" cy="40" r="5" fill="white"/><circle cx="67" cy="40" r="2" fill="black"/><circle cx="87" cy="40" r="2" fill="black"/><path d="M 65 55 Q 75 65 85 55" stroke="black" fill="none" stroke-width="2"/></svg>') no-repeat center;
+            background-size: contain;
+            margin-bottom: 20px;
+            transition: transform 0.3s ease;
+        }
+
+        #moana-sprite.happy {
+            animation: float 0.5s ease-in-out;
+        }
+
+        #moana-sprite.sad {
+            transform: rotate(-5deg);
+        }
+
+        /* ===== ТЕКСТОВЫЕ ЭЛЕМЕНТЫ ===== */
+        .instruction {
+            font-size: 18px;
+            color: #2C3E50;
+            text-align: center;
+            margin-bottom: 20px;
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 15px;
+            border-radius: 10px;
+            max-width: 600px;
+        }
+
+        .target-text {
+            font-size: 48px;
+            font-weight: bold;
+            color: #2C3E50;
+            margin: 20px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        /* ===== КНОПКИ ОТВЕТОВ ===== */
+        .answers-container {
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .answer-btn {
+            padding: 15px 25px;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: linear-gradient(135deg, #FF6B6B, #FFA07A);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            min-width: 80px;
+        }
+
+        .answer-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        .answer-btn:active {
+            transform: translateY(0);
+        }
+
+        .answer-btn.correct {
+            background: linear-gradient(135deg, #4CAF50, #8BC34A);
+            animation: pulse 0.5s ease;
+        }
+
+        .answer-btn.wrong {
+            background: linear-gradient(135deg, #f44336, #e57373);
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* ===== КНОПКИ УПРАВЛЕНИЯ ===== */
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .control-btn {
+            padding: 10px 15px;
+            font-size: 16px;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.9);
+            color: #2C3E50;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: white;
+            transform: translateY(-1px);
+        }
+
+        /* ===== ЭКРАНЫ ===== */
+        .screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* ===== ПРИВЕТСТВЕННЫЙ ЭКРАН ===== */
+        #welcome-screen h1 {
+            font-size: 36px;
+            color: #2C3E50;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        #welcome-screen p {
+            font-size: 20px;
+            color: #34495E;
+            margin-bottom: 30px;
+            text-align: center;
+            max-width: 500px;
+        }
+
+        .start-btn {
+            padding: 15px 40px;
+            font-size: 24px;
+            font-weight: bold;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            background: linear-gradient(135deg, #FF6B6B, #FFA07A);
+            color: white;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+
+        .start-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+
+        /* ===== ЭКРАН ПОБЕДЫ ===== */
+        #victory-screen h1 {
+            font-size: 42px;
+            color: #2C3E50;
+            margin-bottom: 20px;
+            animation: float 2s ease-in-out infinite;
+        }
+
+        #victory-screen p {
+            font-size: 24px;
+            color: #34495E;
+            margin-bottom: 30px;
+        }
+
+        /* ===== ДЕКОРАТИВНЫЕ ЭЛЕМЕНТЫ ===== */
+        .decoration {
+            position: absolute;
+            pointer-events: none;
+        }
+
+        .palm {
+            top: 20px;
+            right: 20px;
+            font-size: 60px;
+            animation: palmSway 3s ease-in-out infinite;
+        }
+
+        .wave {
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 40px;
+            animation: wave 4s ease-in-out infinite;
+        }
+
+        .shell-deco {
+            top: 50%;
+            left: 20px;
+            font-size: 30px;
+            animation: sparkle 2s ease-in-out infinite;
+        }
+
+        /* ===== АДАПТИВНОСТЬ ===== */
+        @media (max-width: 768px) {
+            .target-text {
+                font-size: 36px;
+            }
+            
+            .answer-btn {
+                font-size: 20px;
+                padding: 12px 20px;
+            }
+            
+            .instruction {
+                font-size: 16px;
+            }
+            
+            #moana-sprite {
+                width: 120px;
+                height: 160px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .target-text {
+                font-size: 28px;
+            }
+            
+            .answer-btn {
+                font-size: 18px;
+                padding: 10px 15px;
+            }
+            
+            #top-bar {
+                padding: 8px 15px;
+            }
+            
+            .lives {
+                font-size: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <!-- Верхняя панель -->
+        <div id="top-bar">
+            <div class="level-info">Уровень: <span id="current-level">1</span>/3</div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="lives" id="lives-container">
+                <span class="shell">🐚</span>
+                <span class="shell">🐚</span>
+                <span class="shell">🐚</span>
+            </div>
+        </div>
+
+        <!-- Основная область -->
+        <div id="main-area">
+            <!-- Декоративные элементы -->
+            <div class="decoration palm">🌴</div>
+            <div class="decoration wave">🌊</div>
+            <div class="decoration shell-deco">✨</div>
+
+            <!-- Приветственный экран -->
+            <div id="welcome-screen" class="screen active">
+                <div id="moana-sprite"></div>
+                <h1>Привет, юный друг!</h1>
+                <p>Я Моана. Давай вместе учиться читать! Я буду помогать тебе на этом пути.</p>
+                <button class="start-btn" onclick="startGame()">Начать приключение</button>
+            </div>
+
+            <!-- Игровой экран -->
+            <div id="game-screen" class="screen">
+                <div id="moana-sprite"></div>
+                <div class="instruction" id="instruction"></div>
+                <div class="target-text" id="target-text"></div>
+                <div class="answers-container" id="answers-container"></div>
+                <div class="controls">
+                    <button class="control-btn" onclick="speakCurrent()" title="Произнести">🔊 Произнести</button>
+                    <button class="control-btn" onclick="showHint()" title="Подсказка">💡 Подсказка</button>
+                </div>
+            </div>
+
+            <!-- Экран перехода между уровнями -->
+            <div id="transition-screen" class="screen">
+                <div id="moana-sprite"></div>
+                <h2 id="transition-title">Отлично!</h2>
+                <p id="transition-text">Ты справился с этим уровнем!</p>
+                <button class="start-btn" onclick="nextLevel()">Продолжить</button>
+            </div>
+
+            <!-- Экран победы -->
+            <div id="victory-screen" class="screen">
+                <div id="moana-sprite"></div>
+                <h1>Ты молодец! 🎉</h1>
+                <p>Ты прошел все уровни и научился читать слоги и слова!</p>
+                <button class="start-btn" onclick="restartGame()">Играть снова</button>
+            </div>
+
+            <!-- Экран проигрыша -->
+            <div id="fail-screen" class="screen">
+                <div id="moana-sprite"></div>
+                <h2>Не расстраивайся!</h2>
+                <p>Попробуй еще раз. У тебя обязательно получится!</p>
+                <button class="start-btn" onclick="retryLevel()">Попробовать снова</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== ДАННЫЕ ДЛЯ УРОВНЕЙ =====
+        
+        // Уровень 1: Слоги из двух букв
+        const level1Data = [
+            { syllables: ['ма', 'мо', 'му'], correct: 'ма', hint: 'начало имени Моана' },
+            { syllables: ['па', 'по', 'пу'], correct: 'па', hint: 'как папа' },
+            { syllables: ['да', 'до', 'ду'], correct: 'да', hint: 'согласие' },
+            { syllables: ['та', 'то', 'ту'], correct: 'та', hint: 'как танец' },
+            { syllables: ['ла', 'ло', 'лу'], correct: 'ла', hint: 'как ладонь' },
+            { syllables: ['на', 'но', 'ну'], correct: 'на', hint: 'предлог' },
+            { syllables: ['ра', 'ро', 'ру'], correct: 'ра', hint: 'как радуга' },
+            { syllables: ['са', 'со', 'су'], correct: 'са', hint: 'как сад' }
+        ];
+
+        // Уровень 2: Слоги из трёх букв со стечением согласных
+        const level2Data = [
+            { target: 'дра', options: ['дра', 'бра', 'кра'], correct: 'дра' },
+            { target: 'тро', options: ['про', 'тро', 'кро'], correct: 'тро' },
+            { target: 'кру', options: ['гру', 'пру', 'кру'], correct: 'кру' },
+            { target: 'пла', options: ['пла', 'кла', 'гла'], correct: 'пла' },
+            { target: 'бро', options: ['дро', 'бро', 'гро'], correct: 'бро' },
+            { target: 'тра', options: ['кра', 'тра', 'пра'], correct: 'тра' },
+            { target: 'дру', options: ['бру', 'дру', 'кру'], correct: 'дру' },
+            { target: 'пло', options: ['кло', 'гло', 'пло'], correct: 'пло' }
+        ];
+
+        // Уровень 3: Слова из 6 букв
+        const level3Data = [
+            { word: 'волна', options: ['волна', 'лодка', 'песок'], correct: 'волна' },
+            { word: 'лодка', options: ['чайка', 'лодка', 'кокос'], correct: 'лодка' },
+            { word: 'песок', options: ['закат', 'песок', 'остров'], correct: 'песок' },
+            { word: 'чайка', options: ['прибой', 'чайка', 'волна'], correct: 'чайка' },
+            { word: 'кокос', options: ['кокос', 'лодка', 'закат'], correct: 'кокос' },
+            { word: 'остров', options: ['песок', 'остров', 'прибой'], correct: 'остров' },
+            { word: 'закат', options: ['закат', 'чайка', 'кокос'], correct: 'закат' },
+            { word: 'прибой', options: ['волна', 'прибой', 'лодка'], correct: 'прибой' }
+        ];
+
+        // ===== СОСТОЯНИЕ ИГРЫ =====
+        let gameState = {
+            currentLevel: 1,
+            currentQuestion: 0,
+            lives: 3,
+            progress: 0,
+            hintUsed: false,
+            questionsPerLevel: 5
+        };
+
+        // ===== ЗВУКОВЫЕ ЭФФЕКТЫ =====
+        function playSound(type) {
+            // Создаем простые звуковые эффекты через Web Audio API
+            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            
+            if (type === 'success') {
+                oscillator.frequency.setValueAtTime(523.25, audioContext.currentTime); // C5
+                oscillator.frequency.setValueAtTime(659.25, audioContext.currentTime + 0.1); // E5
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            } else if (type === 'error') {
+                oscillator.frequency.setValueAtTime(200, audioContext.currentTime);
+                oscillator.frequency.setValueAtTime(150, audioContext.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + 0.3);
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + 0.3);
+            }
+        }
+
+        // ===== ФУНКЦИИ ОТОБРАЖЕНИЯ =====
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(screen => {
+                screen.classList.remove('active');
+            });
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function updateUI() {
+            document.getElementById('current-level').textContent = gameState.currentLevel;
+            document.getElementById('progress-fill').style.width = gameState.progress + '%';
+            
+            // Обновляем жизни
+            const shells = document.querySelectorAll('.shell');
+            shells.forEach((shell, index) => {
+                if (index >= gameState.lives) {
+                    shell.classList.add('lost');
+                } else {
+                    shell.classList.remove('lost');
+                }
+            });
+        }
+
+        function setMoanaEmotion(emotion) {
+            const moanaSprite = document.querySelector('#game-screen #moana-sprite');
+            moanaSprite.className = '';
+            if (emotion === 'happy') {
+                moanaSprite.classList.add('happy');
+            } else if (emotion === 'sad') {
+                moanaSprite.classList.add('sad');
+            }
+        }
+
+        // ===== ФУНКЦИИ ИГРЫ =====
+        function startGame() {
+            // Загружаем сохраненный прогресс
+            const savedProgress = localStorage.getItem('moanaReadingProgress');
+            if (savedProgress) {
+                const progress = JSON.parse(savedProgress);
+                gameState.currentLevel = progress.level || 1;
+                gameState.currentQuestion = progress.question || 0;
+                gameState.progress = progress.progress || 0;
+            }
+            
+            showScreen('game-screen');
+            loadLevel();
+        }
+
+        function loadLevel() {
+            gameState.currentQuestion = 0;
+            gameState.lives = 3;
+            gameState.hintUsed = false;
+            updateUI();
+            
+            switch(gameState.currentLevel) {
+                case 1:
+                    loadLevel1();
+                    break;
+                case 2:
+                    loadLevel2();
+                    break;
+                case 3:
+                    loadLevel3();
+                    break;
+            }
+        }
+
+        // ===== УРОВЕНЬ 1: СЛОГИ ИЗ ДВУХ БУКВ =====
+        function loadLevel1() {
+            const instruction = document.getElementById('instruction');
+            instruction.textContent = 'Моана зовёт: выбери слог, который звучит как начало её имени!';
+            
+            loadNextQuestion1();
+        }
+
+        function loadNextQuestion1() {
+            if (gameState.currentQuestion >= gameState.questionsPerLevel) {
+                completeLevel();
+                return;
+            }
+            
+            const questionIndex = gameState.currentQuestion % level1Data.length;
+            const question = level1Data[questionIndex];
+            
+            const targetText = document.getElementById('target-text');
+            targetText.textContent = 'Выбери правильный слог';
+            
+            const answersContainer = document.getElementById('answers-container');
+            answersContainer.innerHTML = '';
+            
+            // Перемешиваем варианты ответов
+            const shuffledSyllables = [...question.syllables].sort(() => Math.random() - 0.5);
+            
+            shuffledSyllables.forEach(syllable => {
+                const button = document.createElement('button');
+                button.className = 'answer-btn';
+                button.textContent = syllable;
+                button.onclick = () => checkAnswer1(syllable, question.correct);
+                answersContainer.appendChild(button);
+            });
+            
+            gameState.hintUsed = false;
+        }
+
+        function checkAnswer1(selected, correct) {
+            const buttons = document.querySelectorAll('.answer-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correct) {
+                    btn.classList.add('correct');
+                } else if (btn.textContent === selected && selected !== correct) {
+                    btn.classList.add('wrong');
+                }
+            });
+            
+            if (selected === correct) {
+                playSound('success');
+                setMoanaEmotion('happy');
+                setTimeout(() => {
+                    gameState.currentQuestion++;
+                    gameState.progress = (gameState.currentQuestion / gameState.questionsPerLevel) * 100;
+                    updateUI();
+                    saveProgress();
+                    loadNextQuestion1();
+                }, 1000);
+            } else {
+                playSound('error');
+                setMoanaEmotion('sad');
+                gameState.lives--;
+                updateUI();
+                
+                if (gameState.lives <= 0) {
+                    setTimeout(() => showScreen('fail-screen'), 1000);
+                } else {
+                    setTimeout(() => {
+                        loadNextQuestion1();
+                    }, 1500);
+                }
+            }
+        }
+
+        // ===== УРОВЕНЬ 2: СЛОГИ ИЗ ТРЁХ БУКВ =====
+        function loadLevel2() {
+            const instruction = document.getElementById('instruction');
+            instruction.textContent = 'Ветер шепчет слог! Найди тот, что звучит твёрдо и чётко';
+            
+            loadNextQuestion2();
+        }
+
+        function loadNextQuestion2() {
+            if (gameState.currentQuestion >= gameState.questionsPerLevel) {
+                completeLevel();
+                return;
+            }
+            
+            const questionIndex = gameState.currentQuestion % level2Data.length;
+            const question = level2Data[questionIndex];
+            
+            const targetText = document.getElementById('target-text');
+            targetText.textContent = question.target;
+            
+            const answersContainer = document.getElementById('answers-container');
+            answersContainer.innerHTML = '';
+            
+            // Перемешиваем варианты ответов
+            const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+            
+            shuffledOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.className = 'answer-btn';
+                button.textContent = option;
+                button.onclick = () => checkAnswer2(option, question.correct);
+                answersContainer.appendChild(button);
+            });
+            
+            gameState.hintUsed = false;
+        }
+
+        function checkAnswer2(selected, correct) {
+            const buttons = document.querySelectorAll('.answer-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correct) {
+                    btn.classList.add('correct');
+                } else if (btn.textContent === selected && selected !== correct) {
+                    btn.classList.add('wrong');
+                }
+            });
+            
+            if (selected === correct) {
+                playSound('success');
+                setMoanaEmotion('happy');
+                // Добавляем эффект искорки
+                createSparkle();
+                setTimeout(() => {
+                    gameState.currentQuestion++;
+                    gameState.progress = ((gameState.currentLevel - 1) * 33 + (gameState.currentQuestion / gameState.questionsPerLevel) * 33);
+                    updateUI();
+                    saveProgress();
+                    loadNextQuestion2();
+                }, 1000);
+            } else {
+                playSound('error');
+                setMoanaEmotion('sad');
+                gameState.lives--;
+                updateUI();
+                
+                if (gameState.lives <= 0) {
+                    setTimeout(() => showScreen('fail-screen'), 1000);
+                } else {
+                    setTimeout(() => {
+                        loadNextQuestion2();
+                    }, 1500);
+                }
+            }
+        }
+
+        function createSparkle() {
+            const sparkle = document.createElement('div');
+            sparkle.textContent = '✨';
+            sparkle.style.position = 'absolute';
+            sparkle.style.fontSize = '30px';
+            sparkle.style.animation = 'sparkle 1s ease-in-out';
+            sparkle.style.left = '50%';
+            sparkle.style.top = '30%';
+            sparkle.style.transform = 'translateX(-50%)';
+            document.getElementById('main-area').appendChild(sparkle);
+            
+            setTimeout(() => {
+                sparkle.remove();
+            }, 1000);
+        }
+
+        // ===== УРОВЕНЬ 3: СЛОВА ИЗ 6 БУКВ =====
+        function loadLevel3() {
+            const instruction = document.getElementById('instruction');
+            instruction.textContent = 'Посмотри на слово и найди картинку, которая ему подходит. Это то, что Моана видит каждый день!';
+            
+            loadNextQuestion3();
+        }
+
+        function loadNextQuestion3() {
+            if (gameState.currentQuestion >= gameState.questionsPerLevel) {
+                completeLevel();
+                return;
+            }
+            
+            const questionIndex = gameState.currentQuestion % level3Data.length;
+            const question = level3Data[questionIndex];
+            
+            const targetText = document.getElementById('target-text');
+            targetText.textContent = question.word;
+            
+            const answersContainer = document.getElementById('answers-container');
+            answersContainer.innerHTML = '';
+            
+            // Перемешиваем варианты ответов
+            const shuffledOptions = [...question.options].sort(() => Math.random() - 0.5);
+            
+            shuffledOptions.forEach(option => {
+                const button = document.createElement('button');
+                button.className = 'answer-btn';
+                button.textContent = option;
+                button.onclick = () => checkAnswer3(option, question.correct);
+                answersContainer.appendChild(button);
+            });
+            
+            gameState.hintUsed = false;
+        }
+
+        function checkAnswer3(selected, correct) {
+            const buttons = document.querySelectorAll('.answer-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.textContent === correct) {
+                    btn.classList.add('correct');
+                } else if (btn.textContent === selected && selected !== correct) {
+                    btn.classList.add('wrong');
+                }
+            });
+            
+            if (selected === correct) {
+                playSound('success');
+                setMoanaEmotion('happy');
+                // Добавляем венок из цветов
+                createFlowerWreath();
+                setTimeout(() => {
+                    gameState.currentQuestion++;
+                    gameState.progress = ((gameState.currentLevel - 1) * 33 + (gameState.currentQuestion / gameState.questionsPerLevel) * 33);
+                    updateUI();
+                    saveProgress();
+                    loadNextQuestion3();
+                }, 1000);
+            } else {
+                playSound('error');
+                setMoanaEmotion('sad');
+                gameState.lives--;
+                updateUI();
+                
+                if (gameState.lives <= 0) {
+                    setTimeout(() => showScreen('fail-screen'), 1000);
+                } else {
+                    setTimeout(() => {
+                        loadNextQuestion3();
+                    }, 1500);
+                }
+            }
+        }
+
+        function createFlowerWreath() {
+            const wreath = document.createElement('div');
+            wreath.textContent = '🌸🌺🌼';
+            wreath.style.position = 'absolute';
+            wreath.style.fontSize = '40px';
+            wreath.style.animation = 'float 2s ease-in-out';
+            wreath.style.left = '50%';
+            wreath.style.top = '20%';
+            wreath.style.transform = 'translateX(-50%)';
+            document.getElementById('main-area').appendChild(wreath);
+            
+            setTimeout(() => {
+                wreath.remove();
+            }, 2000);
+        }
+
+        // ===== ОБЩИЕ ФУНКЦИИ =====
+        function completeLevel() {
+            if (gameState.currentLevel < 3) {
+                showScreen('transition-screen');
+                document.getElementById('transition-title').textContent = 'Отлично!';
+                document.getElementById('transition-text').textContent = `Ты справился с уровнем ${gameState.currentLevel}!`;
+            } else {
+                showScreen('victory-screen');
+                // Очищаем сохраненный прогресс при полной победе
+                localStorage.removeItem('moanaReadingProgress');
+            }
+        }
+
+        function nextLevel() {
+            gameState.currentLevel++;
+            gameState.currentQuestion = 0;
+            gameState.progress = 0;
+            updateUI();
+            saveProgress();
+            showScreen('game-screen');
+            loadLevel();
+        }
+
+        function retryLevel() {
+            gameState.lives = 3;
+            gameState.currentQuestion = 0;
+            updateUI();
+            showScreen('game-screen');
+            loadLevel();
+        }
+
+        function restartGame() {
+            gameState = {
+                currentLevel: 1,
+                currentQuestion: 0,
+                lives: 3,
+                progress: 0,
+                hintUsed: false,
+                questionsPerLevel: 5
+            };
+            localStorage.removeItem('moanaReadingProgress');
+            showScreen('welcome-screen');
+        }
+
+        // ===== ФУНКЦИИ ПОМОЩИ =====
+        function speakCurrent() {
+            const targetText = document.getElementById('target-text').textContent;
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(targetText);
+                utterance.lang = 'ru-RU';
+                utterance.rate = 0.8;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function showHint() {
+            if (gameState.hintUsed) return;
+            
+            gameState.hintUsed = true;
+            const buttons = document.querySelectorAll('.answer-btn');
+            
+            // Находим правильную кнопку и подсвечиваем её
+            let correctButton;
+            switch(gameState.currentLevel) {
+                case 1:
+                    const q1Index = gameState.currentQuestion % level1Data.length;
+                    const correct1 = level1Data[q1Index].correct;
+                    correctButton = Array.from(buttons).find(btn => btn.textContent === correct1);
+                    break;
+                case 2:
+                    const q2Index = gameState.currentQuestion % level2Data.length;
+                    const correct2 = level2Data[q2Index].correct;
+                    correctButton = Array.from(buttons).find(btn => btn.textContent === correct2);
+                    break;
+                case 3:
+                    const q3Index = gameState.currentQuestion % level3Data.length;
+                    const correct3 = level3Data[q3Index].correct;
+                    correctButton = Array.from(buttons).find(btn => btn.textContent === correct3);
+                    break;
+            }
+            
+            if (correctButton) {
+                correctButton.style.boxShadow = '0 0 20px #FFD700';
+                correctButton.style.transform = 'scale(1.1)';
+                setTimeout(() => {
+                    correctButton.style.boxShadow = '';
+                    correctButton.style.transform = '';
+                }, 2000);
+            }
+        }
+
+        // ===== СОХРАНЕНИЕ ПРОГРЕССА =====
+        function saveProgress() {
+            const progress = {
+                level: gameState.currentLevel,
+                question: gameState.currentQuestion,
+                progress: gameState.progress
+            };
+            localStorage.setItem('moanaReadingProgress', JSON.stringify(progress));
+        }
+
+        // ===== ИНИЦИАЛИЗАЦИЯ =====
+        document.addEventListener('DOMContentLoaded', function() {
+            // Проверяем, есть ли сохраненный прогресс
+            const savedProgress = localStorage.getItem('moanaReadingProgress');
+            if (savedProgress) {
+                const progress = JSON.parse(savedProgress);
+                if (progress.level && progress.level > 0) {
+                    // Можно добавить кнопку "Продолжить" на приветственном экране
+                    const welcomeScreen = document.getElementById('welcome-screen');
+                    const continueBtn = document.createElement('button');
+                    continueBtn.className = 'start-btn';
+                    continueBtn.textContent = 'Продолжить приключение';
+                    continueBtn.style.marginTop = '10px';
+                    continueBtn.onclick = startGame;
+                    welcomeScreen.appendChild(continueBtn);
+                }
+            }
+        });
+    </script>
+</body>
+</html>'''
+
+# Сохраняем файл
+with open('moana_reading_game.html', 'w', encoding='utf-8') as f:
+    f.write(html_content)
+
+print("Игра успешно создана! Файл сохранен как 'moana_reading_game.html'")
+print("\nОсобенности игры:")
+print("✅ Полностью адаптивный дизайн для мобильных и ПК")
+print("✅ Три уровня сложности с нарастающей сложностью")
+print("✅ Система жизней (ракушки)")
+print("✅ Звуковые эффекты успеха и ошибки")
+print("✅ Анимации Моаны и декоративных элементов")
+print("✅ Сохранение прогресса в localStorage")
+print("✅ Функции подсказки и озвучивания")
+print("✅ Приятная цветовая палитра в стиле Моаны")
+print("✅ Простое управление - только клики/тапы")
+
+ # Result 
+Игра успешно создана! Файл сохранен как 'moana_reading_game.html'
+
+Особенности игры:
+✅ Полностью адаптивный дизайн для мобильных и ПК
+✅ Три уровня сложности с нарастающей сложностью
+✅ Система жизней (ракушки)
+✅ Звуковые эффекты успеха и ошибки
+✅ Анимации Моаны и декоративных элементов
+✅ Сохранение прогресса в localStorage
+✅ Функции подсказки и озвучивания
+✅ Приятная цветовая палитра в стиле Моаны
+✅ Простое управление - только клики/тапы
